@@ -1,151 +1,176 @@
 import {
+	App,
 	FileView,
-	normalizePath,
-	PaneType,
-	Plugin,
-	TAbstractFile,
+	Platform,
 	TFile,
-	TFolder,
 	WorkspaceLeaf,
 } from "obsidian";
 
-import {
-	FolderTabulationSettings,
-	TabularFileConfiguration,
-} from "./definitions";
+import { FolderTabulationSettings } from "./definitions";
 
-export default class FolderTabulationHelper extends Plugin {
-	processTabulation(
+const NON_FILE_VIEW_TYPES = new Set([
+	"backlink",
+	"outgoing-link",
+	"outline",
+	"localgraph",
+	"file-properties",
+]);
+
+export default class FolderTabulationHelper {
+	constructor(private readonly app: App) {}
+
+	async processTabulation(
 		next: boolean,
-		openViews: Map<WorkspaceLeaf, TabularFileConfiguration>,
 		settings: FolderTabulationSettings
-	): void {
-		const [currentFileName, parentFolderPath, currentFilePath]: [
-			string,
-			string,
-			String
-		] = this.getRelevantFileInformation();
-		if (currentFilePath === "") {
+	): Promise<void> {
+		const currentFile = this.app.workspace.getActiveFile();
+		const folder = currentFile?.parent;
+		if (!currentFile || !folder) {
 			return;
 		}
 
-		const folder: TFolder | null =
-			this.app.vault.getFolderByPath(parentFolderPath);
-		if (folder) {
-			const files: TAbstractFile[] = folder.children.filter(
-				(file) => file instanceof TFile
+		const files: TFile[] = this.sortFiles(
+			folder.children.filter(
+				(file): file is TFile => file instanceof TFile
+			)
+		);
+		if (files.length) {
+			const nextFile: TFile | null = this.getNextFile(
+				files,
+				currentFile.name,
+				next
 			);
-			if (!(files.every((file) => file instanceof TFile))) {
+
+			if (nextFile === null) {
 				return;
 			}
-			if (files.length) {
-				const nextFile: TAbstractFile | null = this.getNextFile(
-					files,
-					currentFileName,
-					next
-				);
 
-				if (nextFile === null) {
-					return;
+			const existingLeaf = this.findOpenLeaf(nextFile);
+			if (existingLeaf) {
+				if (
+					existingLeaf.isDeferred &&
+					typeof existingLeaf.loadIfDeferred === "function"
+				) {
+					await existingLeaf.loadIfDeferred();
 				}
-
-				const findSameView: WorkspaceLeaf = [
-					...openViews.keys(),
-				].filter(
-					(leaf) =>
-						(leaf.view as FileView).file?.path == nextFile.path
-				)[0];
-				if (findSameView) {
-					this.app.workspace.setActiveLeaf(findSameView);
-				} else {
-					this.openFile(nextFile as TFile, settings);
-				}
+				this.app.workspace.setActiveLeaf(existingLeaf, { focus: true });
+				existingLeaf.getContainer()?.win?.focus();
+			} else {
+				await this.openFile(nextFile, settings);
 			}
 		}
 	}
 
-	getRelevantFileInformation(): [string, string, string] {
-		const currentFile: TFile | null = this.app.workspace.getActiveFile();
-		if (currentFile === null) {
-			return ["", "", ""];
-		}
-		const currentFileName: string = currentFile.name;
-		const parentFolderPath: string | null = currentFile.parent
-			? normalizePath(currentFile.parent.path)
-			: null;
-		if (parentFolderPath === null) {
-			return ["", "", ""];
-		}
-		return [
-			currentFileName,
-			parentFolderPath,
-			normalizePath(`${parentFolderPath}${currentFileName}`),
-		];
+	private findOpenLeaf(file: TFile): WorkspaceLeaf | null {
+		const matches: WorkspaceLeaf[] = [];
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			const root = leaf.getRoot();
+			if (
+				root === this.app.workspace.leftSplit ||
+				root === this.app.workspace.rightSplit
+			) {
+				return;
+			}
+
+			if (leaf.view instanceof FileView) {
+				if (leaf.view.file?.path === file.path) {
+					matches.push(leaf);
+				}
+				return;
+			}
+
+			if (leaf.isDeferred) {
+				const viewState = leaf.getViewState();
+				if (
+					!NON_FILE_VIEW_TYPES.has(viewState.type) &&
+					viewState.state?.file === file.path
+				) {
+					matches.push(leaf);
+				}
+			}
+		});
+		return matches[0] ?? null;
 	}
 
-	getNextFile(files: TAbstractFile[], currentFileName: string, next: boolean): TFile | null {
-		const currentDirFiles: Array<string> = files.map(
-			(file: TFile) => file.path
-		);
-		const currentFileIndex: number = currentDirFiles.findIndex(
-			(fileName: string) => fileName.includes(currentFileName)
-		);
-		let nextIndex: number = next
-			? (currentFileIndex + 1) % currentDirFiles.length
-			: (currentFileIndex - 1) % currentDirFiles.length;
-		if (nextIndex < 0) {
-			nextIndex = currentDirFiles.length - 1;
-		}
-		const nextFilePath: string = normalizePath(currentDirFiles[nextIndex]);
-		const nextFile: TAbstractFile | null = this.app.vault.getAbstractFileByPath(nextFilePath);
-		if (nextFile === null ||  !(nextFile instanceof TFile)) {
+	private sortFiles(files: TFile[]): TFile[] {
+		const explorerLeaf =
+			this.app.workspace.getLeavesOfType("file-explorer")[0];
+		const rawSortOrder = explorerLeaf?.getViewState().state?.sortOrder;
+		const sortOrder =
+			typeof rawSortOrder === "string" ? rawSortOrder : "alphabetical";
+
+		const compareByName = (a: TFile, b: TFile): number =>
+			a.basename.localeCompare(b.basename, undefined, {
+				numeric: true,
+				sensitivity: "base",
+			}) ||
+			a.name.localeCompare(b.name, undefined, {
+				numeric: true,
+				sensitivity: "base",
+			});
+
+		return [...files].sort((a, b) => {
+			switch (sortOrder) {
+				case "alphabeticalReverse":
+					return compareByName(b, a);
+				case "byModifiedTime":
+					return b.stat.mtime - a.stat.mtime || compareByName(a, b);
+				case "byModifiedTimeReverse":
+					return a.stat.mtime - b.stat.mtime || compareByName(a, b);
+				case "byCreatedTime":
+					return b.stat.ctime - a.stat.ctime || compareByName(a, b);
+				case "byCreatedTimeReverse":
+					return a.stat.ctime - b.stat.ctime || compareByName(a, b);
+				case "alphabetical":
+				default:
+					return compareByName(a, b);
+			}
+		});
+	}
+
+	private getNextFile(
+		files: TFile[],
+		currentFileName: string,
+		next: boolean
+	): TFile | null {
+		if (files.length <= 1) {
 			return null;
 		}
-		return nextFile;
+		const currentFileIndex = files.findIndex(
+			(file) => file.name === currentFileName
+		);
+		if (currentFileIndex === -1) {
+			return null;
+		}
+		const nextIndex = next
+			? (currentFileIndex + 1) % files.length
+			: (currentFileIndex - 1 + files.length) % files.length;
+		return files[nextIndex] ?? null;
 	}
 
-	openFile(nextFile: TFile, settings: FolderTabulationSettings): void {
-		if (settings.newTab === "same") {
-			this.app.workspace.openLinkText(nextFile.basename, nextFile.path);
-		} else if (settings.newTab === "tab") {
-			this.app.workspace.openLinkText(
-				nextFile.basename,
-				nextFile.path,
-				"tab" as PaneType
-			);
-		} else if (settings.newTab === "window") {
-			this.app.workspace.openLinkText(
-				nextFile.basename,
-				nextFile.path,
-				"window" as PaneType
-			);
-		} else if (settings.newTab === "pane") {
-			this.app.workspace.openLinkText(
-				nextFile.basename,
-				nextFile.path,
-				"split" as PaneType
-			);
-		} else {
-			return;
+	private async openFile(
+		nextFile: TFile,
+		settings: FolderTabulationSettings
+	): Promise<void> {
+		let leaf: WorkspaceLeaf;
+		switch (settings.newTab) {
+			case "tab":
+				leaf = this.app.workspace.getLeaf("tab");
+				break;
+			case "split":
+				leaf = this.app.workspace.getLeaf("split");
+				break;
+			case "window":
+				leaf = this.app.workspace.getLeaf(
+					Platform.isMobile ? "tab" : "window"
+				);
+				break;
+			case "same":
+			default:
+				leaf = this.app.workspace.getLeaf(false);
+				break;
 		}
-	}
-
-	getButtons(
-		view: WorkspaceLeaf,
-		openViews: Map<WorkspaceLeaf, TabularFileConfiguration>
-	): Map<string, HTMLElement> {
-		if (openViews.has(view)) {
-			let buttons: Map<string, HTMLElement> | undefined;
-			if (
-				openViews.get(view)?.buttons.get("button-next") !== undefined &&
-				openViews.get(view)?.buttons.get("button-prev") !== undefined
-			) {
-				buttons = openViews.get(view)?.buttons;
-				if (buttons) return buttons;
-				else return new Map();
-			}
-		}
-		return new Map();
+		await leaf.openFile(nextFile);
 	}
 
 	setButtonDisplay(
@@ -154,41 +179,8 @@ export default class FolderTabulationHelper extends Plugin {
 		buttonPrev: HTMLElement,
 		settings: FolderTabulationSettings
 	): void {
-		if (settings.hideButtons || currentFileName === "") {
-			buttonNext.removeClass("button-visible");
-			buttonNext.addClass("button-hidden");
-			buttonPrev.removeClass("button-visible");
-			buttonPrev.addClass("button-hidden");
-		} else {
-			buttonNext.addClass("button-visible");
-			buttonNext.removeClass("button-hidden");
-			buttonPrev.addClass("button-visible");
-			buttonPrev.removeClass("button-hidden");
-		}
-	}
-
-	setSettings(
-		settings: FolderTabulationSettings,
-		openViews: Map<WorkspaceLeaf, TabularFileConfiguration>
-	): void {
-		const leaf: WorkspaceLeaf = this.app.workspace.getLeaf(false);
-		const buttons = this.getButtons(leaf, openViews);
-		const [currentFileName, _parentFolderPath, _currentFilePath]: [
-			string,
-			string,
-			String
-		] = this.getRelevantFileInformation();
-		if (buttons) {
-			const buttonNext = buttons.get("button-next");
-			const buttonPrev = buttons.get("button-prev");
-			if (buttonNext !== undefined && buttonPrev !== undefined) {
-				this.setButtonDisplay(
-					currentFileName,
-					buttonNext,
-					buttonPrev,
-					settings
-				);
-			}
-		}
+		const shouldHide = settings.hideButtons || currentFileName === "";
+		buttonNext.toggleClass("folder-tabulation-hidden", shouldHide);
+		buttonPrev.toggleClass("folder-tabulation-hidden", shouldHide);
 	}
 }

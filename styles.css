@@ -6,23 +6,19 @@ Folder Tabulation
 
 */
 
-:root {
-	--next-button-color: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
-	--prev-button-color: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+body {
+	--folder-tabulation-next-button-color: var(--icon-color);
+	--folder-tabulation-prev-button-color: var(--icon-color);
 }
 
-.folder-tabular-button.next {
-	color: var(--next-button-color);
+.view-action.folder-tabulation-button.folder-tabulation-next {
+	color: var(--folder-tabulation-next-button-color);
 }
 
-.folder-tabular-button.prev {
-	color: var(--prev-button-color);
+.view-action.folder-tabulation-button.folder-tabulation-prev {
+	color: var(--folder-tabulation-prev-button-color);
 }
 
-.folder-tabular-button.button-visible {
-	display: flex;
-}
-
-.folder-tabular-button.button-hidden {
+.view-actions .view-action.folder-tabulation-button.folder-tabulation-hidden {
 	display: none;
 }

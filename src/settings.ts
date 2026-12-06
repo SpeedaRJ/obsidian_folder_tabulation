@@ -1,13 +1,15 @@
 import {
 	App,
+	Platform,
 	PluginSettingTab,
 	Setting,
 } from "obsidian";
 
 import FolderTabulation from "../main";
+import { isOpenFileBehavior } from "./definitions";
 
 export default class FolderTabulationSettingsTab extends PluginSettingTab {
-	plugin: FolderTabulation;
+	private readonly plugin: FolderTabulation;
 
 	constructor(app: App, plugin: FolderTabulation) {
 		super(app, plugin);
@@ -19,34 +21,48 @@ export default class FolderTabulationSettingsTab extends PluginSettingTab {
 
 		containerEl.empty();
 
+		const openBehaviorOptions: Record<string, string> = {
+			same: "Same tab",
+			tab: "New tab",
+			split: "New split",
+		};
+		if (!Platform.isMobile) {
+			openBehaviorOptions.window = "New window";
+		}
+
+		const currentOpenBehavior =
+			Platform.isMobile && this.plugin.settings.newTab === "window"
+				? "tab"
+				: this.plugin.settings.newTab;
+
 		new Setting(containerEl)
-			.setName("Set the behavior for opening of files")
+			.setName("Open file in")
 			.setDesc(
-				"Supported options are: in the same tab, in a new tab, in a new window (popup), in a new pane (split)"
+				Platform.isMobile
+					? "Choose where to open the next file: same tab, new tab, or new split."
+					: "Choose where to open the next file: same tab, new tab, new split, or new window."
 			)
 			.addDropdown((dropdown) => {
 				dropdown
-					.addOptions({
-						same: "Same tab",
-						tab: "New tab",
-						window: "New window / popup",
-						pane: "New pane / split",
-					})
-					.setValue(this.plugin.settings.newTab)
-					.onChange((value) => {
-						this.plugin.settings.newTab = value;
-						this.plugin.saveSettings();
+					.addOptions(openBehaviorOptions)
+					.setValue(currentOpenBehavior)
+					.onChange(async (value) => {
+						if (isOpenFileBehavior(value)) {
+							this.plugin.settings.newTab = value;
+							await this.plugin.saveSettings();
+						}
 					});
 			});
 
 		new Setting(containerEl)
-			.setName("Hide the buttons from the UI")
+			.setName("Hide navigation buttons")
+			.setDesc("Hide the previous and next file buttons in the view header.")
 			.addToggle((toggle) => {
 				toggle
 					.setValue(this.plugin.settings.hideButtons)
-					.onChange((value) => {
+					.onChange(async (value) => {
 						this.plugin.settings.hideButtons = value;
-						this.plugin.saveSettings();
+						await this.plugin.saveSettings();
 					});
 			});
 	}

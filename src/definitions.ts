@@ -1,9 +1,23 @@
+import { FileView } from "obsidian";
+
+export type OpenFileBehavior = "same" | "tab" | "split" | "window";
+
+export function isOpenFileBehavior(value: unknown): value is OpenFileBehavior {
+	return (
+		value === "same" ||
+		value === "tab" ||
+		value === "split" ||
+		value === "window"
+	);
+}
+
 export interface FolderTabulationSettings {
-	newTab: string;
+	newTab: OpenFileBehavior;
 	hideButtons: boolean;
 }
 
 export interface TabularFileConfiguration {
-	path: string;
-	buttons: Map<string, HTMLElement>;
+	view: FileView;
+	buttonNext: HTMLElement;
+	buttonPrev: HTMLElement;
 }

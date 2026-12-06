@@ -1,22 +1,22 @@
-# File Tabulation Plugin
+# Folder Tabulation
 
-A simple plugin for Obsidian designed to help you with navigating your vault by enabling you to move through files in a single folder like they are tabs in a web browser.
+A simple plugin for Obsidian designed to help you navigate your vault by enabling you to move through files in a single folder like tabs in a web browser.
 
 ## Features
 
-The plugin gives you the following: 
-1. Enables two new commands that let you move to the next and previous files in a folder relative to the current file.
+The plugin gives you the following:
+
+1. Enables two new commands that let you move to the next and previous files in a folder relative to the current file (supports the 6 default sort orders within Obsidian's File Explorer).  
 2. If you reach the end of the folder, the files will loop.
-3. You can choose weather you want the new files to be opened in the same tab, new tab, new pane, or new window (not supported on mobile).
-4. If a file is already open, it will be focused instead of opening a new one.
-5. The plugin add two buttons to the file bar above the editor, that enables you to cycle between the files.[^1]
-6. If you don't like the position of these buttons, you can disable them from the settings menu. I would recommend the [Obsidian Commander](https://github.com/phibr0/obsidian-commander) plugin to place these buttons wherever you want if you want to move them.
+3. You can choose whether you want the next file to open in the same tab, a new tab, a new split, or a new window (desktop only).
+4. If a file is already open, it will be focused (this applies to tabs, windows, and splits).
+5. The plugin adds two buttons to the view header above the editor so you can cycle between files. The buttons can be hidden from the settings menu.[^1]
 
 ## Installation
 
-I'm working on getting this plugin published on the Obsidian Plugin Store, as soon as I can.
+The plugin is available in the Obsidian Community plugins directory.
 
-In the meantime you can install it in one of the following ways.
+If you prefer alternative installation methods, you can install it manually or use the BRAT plugin.
 
 ### BRAT
 
@@ -25,31 +25,22 @@ Use the [Obsidian BRAT plugin](https://github.com/TfTHacker/obsidian42-brat) and
 
 ### Manually
 
-1. Download the latest release files from the [Releases](https://github.com/SpeedaRJ/obsidian_folder_tabulation/releases) page.
-2. Inside your Obsidian plugins folder (`%OBSIDIAN_HOME%/.obsidian/plugins/`) create the folder `obsidian_folder_tabulation`.
-3. Move the files to the created folder.
+1. Download the latest release files (`main.js`, `manifest.json`, and `styles.css`) from the [Releases](https://github.com/SpeedaRJ/obsidian_folder_tabulation/releases) page.
+2. Inside your Obsidian plugins folder (`<vault>/.obsidian/plugins/`), create the folder `folder-tabulation`.
+3. Move the downloaded files into the `folder-tabulation` folder.
 
-Alternatively, you can build the plugin yourself by downloading the source code (`zip`/`tar.gz` from the Releases page) and running `npm i` and `npm run build` inside the created folder after extracting the archive.
+Alternatively, you can build the plugin yourself by downloading the source code (`zip`/`tar.gz` from the Releases page) and running `npm i` and `npm run build` inside the extracted folder.
 
-## Known Issues
-
-- You might need to restart Obsidian after installing the plugin for the buttons to appear.
-- The plugin doesn't play well with pinned tabs. Otherwise it should work fine.
-- Performance might be an issue on large vaults (don't quite know why).
-- If a window is in the background, the plugin will not move it to the front.
-
-# Demo
+## Demo
 
 Below is a demonstration of the plugin in action. I bound my hotkeys to the following key-bindings:
+
 - `Ctrl + Shift + ]` - Move to the next file
 - `Ctrl + Shift + [` - Move to the previous file
 
 ![Demo](./assets/demo_folder_tabulation.gif)
 
-[^1]: To change their color use CSS snippets, the default color is your Obsidian accents color.
+[^1]: To change their color, override `--folder-tabulation-next-button-color` and `--folder-tabulation-prev-button-color` in a CSS snippet. The default color is your Obsidian icon color (`--icon-color`).
 
----
-
-<small>*If you find this plugin helpful and want to support me!*</small>
-
-<a href='https://ko-fi.com/speedarj' target='_blank'><img style='border:0px;height:32px;' src='https://az743702.vo.msecnd.net/cdn/kofi3.png?v=0' border='0' alt='Buy Me a Coffee at ko-fi.com' />
+*If you find this plugin helpful and want to support me!*
+<a href="https://ko-fi.com/speedarj"><img src="https://storage.ko-fi.com/cdn/logomarkLogo.png" alt="Buy Me a Coffee at ko-fi.com" height="16" /></a>
