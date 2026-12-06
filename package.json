@@ -1,6 +1,6 @@
 {
 	"name": "folder-tabulation",
-	"version": "1.0.2",
+	"version": "1.1.0",
 	"description": "Enables navigation between files in a folder via hotkeys and commands.",
 	"main": "main.js",
 	"scripts": {
